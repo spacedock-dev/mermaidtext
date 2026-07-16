@@ -315,6 +315,16 @@ func TestClassMemberGenericsBeforeEntities(t *testing.T) {
 	}
 }
 
+// Ports the push_member part of direct_push_sinks_decode_entities
+// (mermaid.rs:3820): member text decodes named entities into attrs.
+func TestClassMemberDecodesEntities(t *testing.T) {
+	var info classInfo
+	pushMember(&info, "+run &lt;R&gt;")
+	if len(info.attrs) != 1 || info.attrs[0] != "+run <R>" {
+		t.Fatalf("attrs = %v, want [+run <R>]", info.attrs)
+	}
+}
+
 // Go-specific: an annotation statement missing >> aborts the parse
 // (mermaid.rs:1026 propagates the split failure).
 func TestClassAnnotationMissingCloseAborts(t *testing.T) {
@@ -329,5 +339,21 @@ func TestClassCardinalitiesStayRaw(t *testing.T) {
 	g, _ := parseClassOK(t, "classDiagram\n A \"1&lt;\" --> B")
 	if g.edges[0].label != "1&lt;" {
 		t.Errorf("label = %q, want raw %q", g.edges[0].label, "1&lt;")
+	}
+}
+
+// Ports the parse_class part of direct_push_sinks_decode_entities
+// (mermaid.rs:3798): the relation label decodes HTML entities; quotes protect
+// the entity's ';' from statement splitting and stay in the label.
+func TestClassRelationLabelDecodesEntities(t *testing.T) {
+	g, _ := parseClassOK(t, "classDiagram\n  A --> B : \"uses &lt;X&gt;\"")
+	found := false
+	for _, e := range g.edges {
+		if strings.Contains(e.label, "uses <X>") && !strings.Contains(e.label, "&lt;") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("relation label must decode entities: %+v", g.edges)
 	}
 }

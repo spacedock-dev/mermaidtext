@@ -105,7 +105,3 @@ var diagramParsers = []func(src string, maxWidth int) (Art, FallbackReason, bool
 	renderERDiagram,
 	renderSequence,
 }
-
-func renderERDiagram(src string, maxWidth int) (Art, FallbackReason, bool) {
-	return Art{}, FallbackNone, false
-}

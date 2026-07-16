@@ -203,14 +203,14 @@ access, see section 6) plus a CLI under `cmd/`.
 | `graph.go` | `Shape` (:95), `Node` (:102), `Head` (:107), `LineKind` (:118), `Edge` (:125), `Dir` (:134), `Group` (:142), `Graph` (:148), `node_index` (:160), `node_label` (:179) |
 | `parse_flowchart.go` | flowchart arm of `render` → `renderFlowchart` (:70-77, :87-92), `parse_graph` (:188), `parse_subgraph_decl` (:261), `parse_statement` (:311), `parse_node_group` (:359), `parse_node` (:389), `read_shape` (:436), `is_link_char` (:626), `parse_link` (:630), `line_kind` (:711), `trailing_head` (:721), `non_empty` (:733, as the empty-string convention), ASCII case helpers |
 | `labels.go` | `clean_label` (:471), `decode_html_entities` (:494), `decode_entity_body` (:533), `strip_markdown` (:552), `HTML_FORMAT_TAGS` (:570), `strip_html_tags` (:575), `html_tag_at` (:600), `wrap_label` (:2620), `fit_label` (:2692) |
-| `parse_state.go` | `parse_state` (:737), `parse_state_decl` (:813), `parse_transition` (:847), `state_endpoint` (:902), `parse_state_desc` (:910) |
-| `parse_class.go` | `CLASS_OPS` (:927), `ClassInfo` (:944), `parse_class` (:951), `sync_infos` (:1075), `push_member` (:1081), `parse_class_relation` (:1101), `char_byte` (:1159), `strip_cardinality_suffix` (:1166), `strip_cardinality_prefix` (:1176), `display_generics` (:1186) |
-| `parse_er.go` | `parse_er` (:1200), `er_entity` (:1286), `split_er_relationship` (:1301), `parse_er_op` (:1310), `er_card` (:1322), `push_er_attribute` (:1332) |
+| `parse_state.go` | `parse_state` (:737), `parse_state_decl` (:813), `parse_transition` (:847), `state_endpoint` (:902), `parse_state_desc` (:910), the state arm of `render` as `renderState` (:78, :87-92); `dirFromToken`/`secondField`/`containsWhitespace` helpers shared with the class parser |
+| `parse_class.go` | `CLASS_OPS` (:927), `ClassInfo` (:944), `parse_class` (:951), `sync_infos` (:1075), `push_member` (:1081), `parse_class_relation` (:1101), `char_byte` (:1159, folded into `parseClassRelation` as incremental byte-offset tracking — section 7, item 10), `strip_cardinality_suffix` (:1166), `strip_cardinality_prefix` (:1176), `display_generics` (:1186), the class arm of `render` as `renderClassDiagram` (:80, :87-92); `joinLabelParts` (the label-fold idiom at :1141/:1248, shared with the ER parser) |
+| `parse_er.go` | `parse_er` (:1200), `er_entity` (:1286), `split_er_relationship` (:1301), `parse_er_op` (:1310), `er_card` (:1322), `push_er_attribute` (:1332), the ER arm of `render` as `renderERDiagram` (:83, :87-92) |
 | `canvas.go` | Direction bits `U/D/L/R` (:1383), `Cls` (:1388), `STY_*` (:1397), `Canvas` and methods `new`/`idx`/`set`/`add_bits`/`blit`/`junction`/`seg_v`/`seg_h`/`finalize_mask`/`flip_vertical`/`flip_horizontal`/`to_lines` (:1401-1613), `mask_char` (:1625), `dotted_char` (:1642), `thick_char` (:1650), `flip_glyph_v` (:1667), `flip_glyph_h` (:1693) |
-| `layout.go` | `Oversize` (:54-58), `Placed` (:1719), `NodeSizes` (:1729), `layout_flowchart` (:1738), `NodeExtra` (:1757; Plain and Frame — Compartments lands with the class slice), `layout_canvas` (:1763), `bus_spans_td` (:2144), `lane_spans` (:2171), `place_td` (:2194), `place_lr` (:2295), `RoutePlan` (:2390), `assign_tracks` (:2398), `order_ranks` (:2426), `sort_by_barycenter` (:2488), `count_crossings` (:2506), `assign_positions` (:2527), `relax_rank` (:2576), `draw_box` (:2710), `head_glyph` (:2793), `place_label` (:2919), `compute_ranks` (:2945), `dfs_dag` (:2976), `canvasArt` blank-row adapter (section 7, item 4) |
+| `layout.go` | `Oversize` (:54-58), `Placed` (:1719), `NodeSizes` (:1729), `layout_flowchart` (:1738), `NodeExtra` (:1757; Plain, Frame, and Compartments variants), `layout_canvas` (:1763), `bus_spans_td` (:2144), `lane_spans` (:2171), `place_td` (:2194), `place_lr` (:2295), `RoutePlan` (:2390), `assign_tracks` (:2398), `order_ranks` (:2426), `sort_by_barycenter` (:2488), `count_crossings` (:2506), `assign_positions` (:2527), `relax_rank` (:2576), `draw_box` (:2710), `head_glyph` (:2793), `place_label` (:2919), `compute_ranks` (:2945), `dfs_dag` (:2976), `canvasArt` blank-row adapter (section 7, item 4) |
 | `grouped.go` | `Item` (:1936), `render_grouped` (:1942), `build_scope` (:2028), `draw_frame` (:2135), `draw_seq_text` (:3488, shared — the sequence and class slices must reuse this, not redefine it) |
 | `route.go` | `route_forward` (:2760), `route_self` (:2810), `route_back` (:2835), `route_forward_lr` (:2865), `route_back_lr` (:2894) |
-| (pending, class slice) | `render_class` (:1351), `draw_class_box` (:2104), the `Compartments` variant of `NodeExtra` and its sizing branches in `layout_canvas` |
+| `class_layout.go` | `render_class` (:1351, shared by class and ER diagrams), `draw_class_box` (:2104); the `Compartments` sizing branches live with `layout_canvas` in layout.go |
 | `parse_sequence.go` | `SEQ_OPS` (:3007), `SeqHead` (:3018), `NoteAnchor` (:3024), `SeqItem` (:3030), `Sequence` (:3047), `Sequence::participant` (:3054), `parse_sequence` (:3070), `parse_note_anchor` (:3179), `parse_seq_message` (:3208), the sequence arm of `render` as `renderSequence` (:82-91); helpers `firstToken`/`asciiLower` (shared with later parsers) |
 | `sequence_layout.go` | `note_geometry` (:3244), `layout_sequence` (:3259); `draw_seq_text` lives in grouped.go |
 | `fallback.go` | `TOO_WIDE_HINT` (:3503), `fallback` (:3506), `chunk_line` (:3576), `wrap_words` (:3601), `first_word` (:3627) |
@@ -325,9 +325,11 @@ Go behavior, and why the divergence is intentional.)
    header-matched-but-failed distinction; none do currently, keeping
    dispatch behavior byte-identical to upstream.
 6. **`DiagramType` on success names the family.** Successful renders
-   report `"flowchart"` (for both `graph` and `flowchart` headers) or
-   `"sequenceDiagram"`; fallback art keeps reporting the source's first
-   word as written. Upstream has no analog field.
+   report `"flowchart"` (for both `graph` and `flowchart` headers),
+   `"stateDiagram"` (for both `stateDiagram` and `stateDiagram-v2`
+   headers), `"classDiagram"`, `"erDiagram"`, or `"sequenceDiagram"`;
+   fallback art keeps reporting the source's first word as written.
+   Upstream has no analog field.
 7. **Saturating multiplication for the cell cap.** Upstream compares
    `canvas_w.saturating_mul(canvas_h) > MAX_CANVAS_CELLS`
    (mermaid.rs:3372). The Go port uses the overflow-free equivalent
@@ -348,3 +350,16 @@ Go behavior, and why the divergence is intentional.)
    invalid sequences with U+FFFD before parsing (art.go) so all output lines
    are valid UTF-8, as the port's fuzz contract requires. Valid sources are
    never altered.
+10. **`char_byte` folded into the relation scan.** Upstream resolves each
+    scan position with `char_byte` (mermaid.rs:1159), an O(n) walk per
+    position that makes `parse_class_relation` quadratic on long statements.
+    `parseClassRelation` (parse_class.go) tracks the byte offset alongside
+    the rune position instead — the same positions are tested against the
+    same operators in the same order, so accepted/rejected statements and
+    all outputs are identical.
+11. **`ClassInfo.annotation: Option<String>` → string + bool.**
+    `classInfo` (parse_class.go) carries `annotation string` plus
+    `hasAnnotation bool` so the empty annotation `<<>>` stays
+    distinguishable from an absent one, exactly matching upstream's
+    Option semantics (an empty annotation still renders a `«»` title
+    line, mermaid.rs:1364).

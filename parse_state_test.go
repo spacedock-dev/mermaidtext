@@ -317,6 +317,37 @@ func TestStateTransitionLabelDecodedNotCleaned(t *testing.T) {
 	}
 }
 
+// Ports the parse_state part of direct_push_sinks_decode_entities
+// (mermaid.rs:3785): the quoted-decl node label, the `id : desc` label, and
+// the transition label all decode HTML entities; quotes protect the entity's
+// ';' from statement splitting.
+func TestParseStateEntitySinks(t *testing.T) {
+	g := parseStateOK(t,
+		"stateDiagram-v2\n  state \"work &lt;job&gt;\" as J\n  Idle --> Run: \"on &lt;go&gt;\"\n  Run: \"d &lt;e&gt;\"")
+	node := func(s string) bool {
+		for _, n := range g.nodes {
+			if strings.Contains(n.label, s) {
+				return true
+			}
+		}
+		return false
+	}
+	edge := func(s string) bool {
+		for _, e := range g.edges {
+			if strings.Contains(e.label, s) {
+				return true
+			}
+		}
+		return false
+	}
+	if !node("work <job>") || !node("d <e>") || !edge("on <go>") {
+		t.Errorf("decoded sinks missing: nodes=%+v edges=%+v", g.nodes, g.edges)
+	}
+	if node("&lt;") || edge("&lt;") {
+		t.Errorf("undecoded entity leaked: nodes=%+v edges=%+v", g.nodes, g.edges)
+	}
+}
+
 // Go-specific: non-choice stereotypes stay Round and still set the label to
 // the id (mermaid.rs:828-843).
 func TestStateForkStereotypeStaysRound(t *testing.T) {

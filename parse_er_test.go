@@ -217,6 +217,16 @@ func TestERAttributeJoinAndComment(t *testing.T) {
 	}
 }
 
+// Ports the push_er_attribute part of direct_push_sinks_decode_entities
+// (mermaid.rs:3823): attribute text decodes named entities into attrs.
+func TestERAttributeDecodesEntities(t *testing.T) {
+	var info classInfo
+	pushERAttribute(&info, "string &lt;pk&gt;")
+	if len(info.attrs) != 1 || info.attrs[0] != "string <pk>" {
+		t.Fatalf("attrs = %v, want [string <pk>]", info.attrs)
+	}
+}
+
 // Go-specific: there is no ER direction statement — `direction LR` parses as
 // neither relationship nor single-token entity, failing the diagram
 // (documented known-unsupported, PORTING.md section 2).

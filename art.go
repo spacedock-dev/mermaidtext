@@ -123,7 +123,3 @@ func renderClassDiagram(src string, maxWidth int) (Art, FallbackReason, bool) {
 func renderERDiagram(src string, maxWidth int) (Art, FallbackReason, bool) {
 	return Art{}, FallbackNone, false
 }
-
-func renderSequence(src string, maxWidth int) (Art, FallbackReason, bool) {
-	return Art{}, FallbackNone, false
-}

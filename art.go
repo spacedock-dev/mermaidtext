@@ -8,7 +8,10 @@
 // deterministic Unicode box-drawing art for terminal applications.
 package mermaidtext
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Role identifies the semantic class of a span; callers map roles to their
 // own styling. Roles mirror the upstream per-cell classes (mermaid.rs:1388)
@@ -67,6 +70,13 @@ type Options struct {
 func Render(source string, options Options) (Art, bool) {
 	if strings.TrimSpace(source) == "" {
 		return Art{}, false
+	}
+	// Upstream operates on Rust &str, which is valid UTF-8 by construction;
+	// Go strings are not. Invalid byte sequences are replaced with U+FFFD so
+	// output is always valid UTF-8 (see PORTING.md); valid sources pass
+	// through byte-exact.
+	if !utf8.ValidString(source) {
+		source = strings.ToValidUTF8(source, "�")
 	}
 	maxWidth := max(options.MaxWidth, 0)
 	for _, parse := range diagramParsers {

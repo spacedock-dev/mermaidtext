@@ -309,3 +309,9 @@ Go behavior, and why the divergence is intentional.)
    `Art`, blank rows' styled lines must be emptied (or equivalently trimmed)
    at the `Art` boundary. `canvas.toLines` itself mirrors upstream; record
    the final resolution here when that slice lands.
+5. **Invalid UTF-8 input → U+FFFD replacement.** Upstream receives Rust
+   `&str`, which is valid UTF-8 by construction, so this input class cannot
+   exist upstream. Go strings can carry arbitrary bytes; `Render` replaces
+   invalid sequences with U+FFFD before parsing (art.go) so all output lines
+   are valid UTF-8, as the port's fuzz contract requires. Valid sources are
+   never altered.

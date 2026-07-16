@@ -213,7 +213,7 @@ access, see section 6) plus a CLI under `cmd/`.
 | `class_layout.go` | `render_class` (:1351, shared by class and ER diagrams), `draw_class_box` (:2104); the `Compartments` sizing branches live with `layout_canvas` in layout.go |
 | `parse_sequence.go` | `SEQ_OPS` (:3007), `SeqHead` (:3018), `NoteAnchor` (:3024), `SeqItem` (:3030), `Sequence` (:3047), `Sequence::participant` (:3054), `parse_sequence` (:3070), `parse_note_anchor` (:3179), `parse_seq_message` (:3208), the sequence arm of `render` as `renderSequence` (:82-91); helpers `firstToken`/`asciiLower` (shared with later parsers) |
 | `sequence_layout.go` | `note_geometry` (:3244), `layout_sequence` (:3259); `draw_seq_text` lives in grouped.go |
-| `fallback.go` | `TOO_WIDE_HINT` (:3503), `fallback` (:3506), `chunk_line` (:3576), `wrap_words` (:3601), `first_word` (:3627) |
+| `fallback.go` | `fallback` (:3506), `chunk_line` (:3576), `wrap_words` (:3601), `first_word` (:3627); `TOO_WIDE_HINT` (:3503) lives in limits.go |
 | `cmd/mermaidtext/main.go` | No upstream analog — new CLI wrapper around `render` (input, width, plain output) |
 
 ## 6. Test inventory summary
@@ -252,7 +252,7 @@ Portability classes: **144 PORTABLE** (port as-is against plain lines /
 parsed structure), **1 ADAPT** (`fallback_styled_and_plain_widths_match`,
 mermaid.rs:4112 — asserts Ratatui span structure; adapt to the Go port's Role
 spans, the width-equality/rectangularity invariant ports directly),
-**0 N/A**. Six tests are flagged "Option-cmp" in the catalog (Rust
+**0 N/A**. Five tests are flagged "Option-cmp" in the catalog (Rust
 `None < Some(_)` makes `find(a) < find(b)` silently pass when `a` is absent);
 the Go harness must assert both needles are present before comparing indices.
 

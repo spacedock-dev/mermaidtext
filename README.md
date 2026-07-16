@@ -14,10 +14,14 @@ process, no network access. Its only direct dependency is
 ```console
 $ printf 'flowchart LR\n  A[Draft] --> B{Approve?}\n  B -->|yes| C[Ship]\n' \
     | go run ./cmd/mermaidtext -width 80
+
 ┌───────┐      ╭──────────╮ yes  ┌──────┐
 │ Draft ├─────▶│ Approve? ├─────▶│ Ship │
 └───────┘      ╰──────────╯      └──────┘
 ```
+
+(The first output line is blank: the renderer reserves a routing row above
+the boxes, matching upstream.)
 
 ## Supported Mermaid subset
 
@@ -163,8 +167,9 @@ Invariants:
 - Concatenating the span texts of each `Lines` entry equals the corresponding
   `PlainLines` entry.
 - Output is deterministic for identical source and options.
-- Output never contains ANSI escapes; `Role` values are the only styling
-  signal.
+- The renderer never emits ANSI escapes of its own; `Role` values are the
+  only styling signal. (Escape bytes present in the diagram source are
+  preserved verbatim in the output, exactly as upstream preserves them.)
 - `Render` never mutates the caller's source. Invalid UTF-8 byte sequences
   are replaced with U+FFFD in the output; valid sources pass through
   byte-exact.

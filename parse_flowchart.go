@@ -80,23 +80,11 @@ func parseGraph(src string) *graph {
 	if kind != "graph" && kind != "flowchart" {
 		return nil
 	}
-	dirToken := "TB"
+	dirToken := ""
 	if len(headerTokens) > 1 {
 		dirToken = headerTokens[1]
 	}
-	var d dir
-	switch asciiUpper(dirToken) {
-	case "LR":
-		d = dirRight
-	case "RL":
-		d = dirLeft
-	case "BT":
-		d = dirUp
-	default:
-		d = dirDown
-	}
-
-	g := newGraph(d)
+	g := newGraph(dirFromToken(dirToken))
 	var stack []int
 	for _, st := range statements[1:] {
 		switch asciiLower(firstField(st)) {

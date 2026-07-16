@@ -106,10 +106,6 @@ var diagramParsers = []func(src string, maxWidth int) (Art, FallbackReason, bool
 	renderSequence,
 }
 
-func renderState(src string, maxWidth int) (Art, FallbackReason, bool) {
-	return Art{}, FallbackNone, false
-}
-
 func renderClassDiagram(src string, maxWidth int) (Art, FallbackReason, bool) {
 	return Art{}, FallbackNone, false
 }

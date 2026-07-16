@@ -5,7 +5,7 @@
 This module is a Go port of the terminal Mermaid renderer from xAI's
 `grok-build` repository. The port is derived from this exact revision:
 
-- **Copyright holder:** xAI
+- **Copyright notice (as in the upstream LICENSE):** Copyright 2023-2026 SpaceXAI
 - **Repository:** https://github.com/xai-org/grok-build
 - **Commit:** `b189869b7755d2b482969acf6c92da3ecfeffd36`
 - **Source file:** `crates/codegen/xai-grok-markdown/src/mermaid.rs`

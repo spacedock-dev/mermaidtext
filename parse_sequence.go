@@ -247,6 +247,22 @@ func parseSequence(src string) (*sequence, bool) {
 	return seq, true
 }
 
+// renderSequence is the sequenceDiagram entry in the render dispatch chain
+// (mermaid.rs:82-91). A parse failure declines (matched=false) so the source
+// falls through the chain; a matched parse that overflows the width or cell
+// caps reports the reason for the framed fallback.
+func renderSequence(src string, maxWidth int) (Art, FallbackReason, bool) {
+	seq, ok := parseSequence(src)
+	if !ok {
+		return Art{}, FallbackNone, false
+	}
+	art, reason := layoutSequence(seq, maxWidth)
+	if reason != FallbackNone {
+		return Art{}, reason, true
+	}
+	return art, FallbackNone, true
+}
+
 // parseNoteAnchor parses the remainder of a note statement into its text and
 // anchor, registering the anchored participants (mermaid.rs:3179). Keyword
 // matching is ASCII-case-insensitive; id case is preserved. Comma ids beyond

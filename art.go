@@ -97,9 +97,7 @@ func Render(source string, options Options) (Art, bool) {
 // A parser reports matched=false when the source is not its diagram family,
 // letting the next parser try. A matched parser returns rendered art with
 // FallbackNone, or a reason (FallbackInvalid, FallbackTooWide,
-// FallbackOversize) that sends the source to the framed fallback. No family
-// parser is implemented yet, so every entry declines and all nonblank input
-// renders as fallback.
+// FallbackOversize) that sends the source to the framed fallback.
 var diagramParsers = []func(src string, maxWidth int) (Art, FallbackReason, bool){
 	renderFlowchart,
 	renderState,

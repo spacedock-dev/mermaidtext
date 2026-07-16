@@ -27,6 +27,568 @@ func absDiff(a, b int) int {
 	return a - b
 }
 
+// oversize says a layout exceeded a safety limit (mermaid.rs:54).
+type oversize uint8
+
+const (
+	oversizeNone oversize = iota
+	oversizeWidth
+	oversizeCells
+)
+
+// placed is a node's final box geometry: top-left corner, size, center, and
+// rank (mermaid.rs:1719).
+type placed struct {
+	x, y   int
+	w, h   int
+	cx, cy int
+	rank   int
+}
+
+// nodeSizes carries per-node drawn box sizes and layout footprints including
+// self-loop reservations (mermaid.rs:1729).
+type nodeSizes struct {
+	boxW       []int
+	boxH       []int
+	layW       []int
+	layH       []int
+	extraH     []int
+	selfLabelW []int
+}
+
+// nodeExtra augments a node at draw time (mermaid.rs:1757): the zero value
+// is a plain wrapped-label box; frame holds a pre-rendered subgraph canvas.
+// The Compartments variant for class/ER boxes lands with the class-diagram
+// port (PORTING.md section 5).
+type nodeExtra struct {
+	frame *canvas
+}
+
+// routePlan is the placement output consumed by edge routing
+// (mermaid.rs:2390): canvas size, the first row/column past each rank band,
+// per-edge bus slots for forward-adjacent jogs, and per-edge lane slots for
+// everything else.
+type routePlan struct {
+	canvasW  int
+	canvasH  int
+	bandEnd  []int
+	edgeBus  []int
+	laneBase int
+	edgeLane []int
+}
+
+// layoutFlowchart lays out a groupless graph and converts the canvas to art,
+// flipping for BT/RL after rendering so text stays readable (mermaid.rs:1738).
+func layoutFlowchart(g *graph, maxWidth int) (Art, oversize) {
+	extras := make([]nodeExtra, len(g.nodes))
+	c, ov := layoutCanvas(g, extras, maxWidth)
+	if ov != oversizeNone {
+		return Art{}, ov
+	}
+	switch g.dir {
+	case dirUp:
+		c.flipVertical()
+	case dirLeft:
+		c.flipHorizontal()
+	}
+	return canvasArt(c), oversizeNone
+}
+
+// canvasArt converts a finalized canvas into Art rows. A fully blank row
+// keeps an empty styled line so concatenated span text always equals the
+// trimmed plain line (PORTING.md section 7; upstream emits a full-width
+// space span there, mermaid.rs:1576).
+func canvasArt(c *canvas) Art {
+	lines, plainLines := c.toLines()
+	for i, p := range plainLines {
+		if p == "" {
+			lines[i] = nil
+		}
+	}
+	return Art{Lines: lines, PlainLines: plainLines}
+}
+
+// layoutCanvas is the master TD/LR layout (mermaid.rs:1763): rank, order,
+// size, and place every node, enforce the width and cell caps, draw nodes in
+// index order, then route edges in insertion order.
+func layoutCanvas(g *graph, extras []nodeExtra, maxWidth int) (*canvas, oversize) {
+	n := len(g.nodes)
+	if n == 0 {
+		return nil, oversizeCells
+	}
+
+	ranks := computeRanks(g)
+	maxRank := 0
+	for _, r := range ranks {
+		maxRank = max(maxRank, r)
+	}
+	byRank := make([][]int, maxRank+1)
+	for idx, r := range ranks {
+		byRank[r] = append(byRank[r], idx)
+	}
+	orderRanks(byRank, g.edges, ranks)
+
+	wrapped := make([][]string, n)
+	for i := range g.nodes {
+		wrapped[i] = wrapLabel(g.nodes[i].label, wrapWidth, maxLines)
+	}
+	boxW := make([]int, n)
+	boxH := make([]int, n)
+	for i := 0; i < n; i++ {
+		if sub := extras[i].frame; sub != nil {
+			titleW := stringWidth(fitLabel(g.nodes[i].label, wrapWidth))
+			boxW[i] = max(sub.w+2, titleW+4)
+			boxH[i] = sub.h + 2
+		} else {
+			m := 1
+			for _, l := range wrapped[i] {
+				m = max(m, stringWidth(l))
+			}
+			boxW[i] = m + 2*pad + 2
+			boxH[i] = len(wrapped[i]) + 2
+		}
+	}
+
+	extraH := make([]int, n)
+	selfLabelW := make([]int, n)
+	for _, e := range g.edges {
+		if e.from == e.to {
+			extraH[e.from] = 2
+			if e.label != "" {
+				selfLabelW[e.from] = max(selfLabelW[e.from], min(stringWidth(e.label), maxLabel))
+			}
+		}
+	}
+	for i := 0; i < n; i++ {
+		if extraH[i] > 0 {
+			boxW[i] = max(boxW[i], 7)
+		}
+	}
+	layW := make([]int, n)
+	layH := make([]int, n)
+	for i := 0; i < n; i++ {
+		layW[i] = boxW[i]
+		if selfLabelW[i] > 0 {
+			layW[i] += 2 * (selfLabelW[i] + 3)
+		}
+		layH[i] = boxH[i] + extraH[i]
+	}
+	sizes := nodeSizes{
+		boxW:       boxW,
+		boxH:       boxH,
+		layW:       layW,
+		layH:       layH,
+		extraH:     extraH,
+		selfLabelW: selfLabelW,
+	}
+
+	pl := make([]placed, n)
+
+	// BT/RL reuse the TD/LR layout, then flip the finished canvas (so text
+	// stays readable) into the bottom-up / right-to-left orientation.
+	vertical := g.dir == dirDown || g.dir == dirUp
+	var plan routePlan
+	if vertical {
+		plan = placeTD(ranks, maxRank, byRank, &sizes, g, pl)
+	} else {
+		plan = placeLR(ranks, maxRank, byRank, &sizes, g, pl)
+	}
+	canvasW, canvasH := plan.canvasW, plan.canvasH
+
+	if maxWidth > 0 && canvasW > maxWidth {
+		return nil, oversizeWidth
+	}
+	// Overflow-free equivalent of saturating_mul(w, h) > maxCanvasCells.
+	if canvasH > 0 && canvasW > maxCanvasCells/canvasH {
+		return nil, oversizeCells
+	}
+
+	c := newCanvas(canvasW, canvasH)
+	for i := 0; i < n; i++ {
+		if sub := extras[i].frame; sub != nil {
+			drawFrame(c, &pl[i], g.nodes[i].label, sub)
+		} else {
+			drawBox(c, &pl[i], wrapped[i], g.nodes[i].shape)
+		}
+	}
+	for i := range g.edges {
+		e := &g.edges[i]
+		switch e.line {
+		case lineDotted:
+			c.curStyle = styDot
+		case lineThick:
+			c.curStyle = styThick
+		default:
+			c.curStyle = stySolid
+		}
+		if e.from == e.to {
+			routeSelf(c, &pl[e.from], e)
+			continue
+		}
+		from, to := &pl[e.from], &pl[e.to]
+		adjacent := to.rank == from.rank+1
+		bus := plan.bandEnd[from.rank] + plan.edgeBus[i]
+		lane := plan.laneBase + plan.edgeLane[i]
+		switch {
+		case vertical && adjacent:
+			routeForward(c, from, to, e, bus)
+		case vertical:
+			routeBack(c, from, to, e, lane)
+		case adjacent:
+			routeForwardLR(c, from, to, e, bus)
+		default:
+			routeBackLR(c, from, to, e, lane)
+		}
+	}
+
+	c.finalizeMask()
+	return c, oversizeNone
+}
+
+// busSpansTD collects forward-adjacent edges out of rank r that jog
+// sideways: with exact any center difference counts (LR), otherwise one-cell
+// jogs snap straight and need no bus (mermaid.rs:2144).
+func busSpansTD(g *graph, ranks, centers []int, r int, exact bool) []trackSpan {
+	var out []trackSpan
+	for i, e := range g.edges {
+		if e.from == e.to || ranks[e.from] != r || ranks[e.to] != r+1 {
+			continue
+		}
+		var jogs bool
+		if exact {
+			jogs = centers[e.from] != centers[e.to]
+		} else {
+			jogs = absDiff(centers[e.from], centers[e.to]) > 1
+		}
+		if !jogs {
+			continue
+		}
+		out = append(out, trackSpan{
+			s:    min(centers[e.from], centers[e.to]),
+			e:    max(centers[e.from], centers[e.to]),
+			from: e.from,
+			to:   e.to,
+			edge: i,
+		})
+	}
+	return out
+}
+
+// laneSpans collects the non-forward-adjacent edges (backward, same-rank, or
+// rank-skipping) as spans over the placed centers (mermaid.rs:2171).
+func laneSpans(g *graph, ranks []int, pl []placed, vertical bool) []trackSpan {
+	var out []trackSpan
+	for i, e := range g.edges {
+		if e.from == e.to || ranks[e.to] == ranks[e.from]+1 {
+			continue
+		}
+		var a, b int
+		if vertical {
+			a, b = min(pl[e.from].cy, pl[e.to].cy), max(pl[e.from].cy, pl[e.to].cy)
+		} else {
+			a, b = min(pl[e.from].cx, pl[e.to].cx), max(pl[e.from].cx, pl[e.to].cx)
+		}
+		out = append(out, trackSpan{s: a, e: b, from: e.from, to: e.to, edge: i})
+	}
+	return out
+}
+
+// placeTD places nodes for Down/Up graphs: x-centers from assign_positions,
+// bus tracks between adjacent ranks, rank bands stacked vertically, and
+// lanes appended to the right for non-adjacent edges (mermaid.rs:2194).
+func placeTD(ranks []int, maxRank int, byRank [][]int, sizes *nodeSizes, g *graph, pl []placed) routePlan {
+	centers := assignPositions(byRank, sizes.layW, gapX, g.edges, ranks)
+
+	edgeBus := make([]int, len(g.edges))
+	busTracks := make([]int, maxRank+1)
+	for r := 0; r < maxRank; r++ {
+		spans := busSpansTD(g, ranks, centers, r, false)
+		if len(spans) == 0 {
+			continue
+		}
+		assigned, count := assignTracks(spans)
+		for _, a := range assigned {
+			edgeBus[a.edge] = a.slot
+		}
+		busTracks[r] = count
+	}
+
+	rankH := make([]int, len(byRank))
+	for r, row := range byRank {
+		h := 3
+		if len(row) > 0 {
+			h = 0
+			for _, i := range row {
+				h = max(h, sizes.boxH[i]+sizes.extraH[i])
+			}
+		}
+		rankH[r] = h
+	}
+	rankY := make([]int, maxRank+1)
+	for r := 1; r <= maxRank; r++ {
+		gap := max(gapY, busTracks[r-1]+1)
+		rankY[r] = rankY[r-1] + rankH[r-1] + gap
+	}
+	canvasH := rankY[maxRank] + rankH[maxRank]
+	bandEnd := make([]int, maxRank+1)
+	for r := 0; r <= maxRank; r++ {
+		bandEnd[r] = rankY[r] + rankH[r]
+	}
+
+	diagramW := 1
+	for r, row := range byRank {
+		for _, idx := range row {
+			w, h := sizes.boxW[idx], sizes.boxH[idx]
+			cx := centers[idx]
+			x := satSub(cx, w/2)
+			y := rankY[r] + (rankH[r]-h-sizes.extraH[idx])/2
+			pl[idx] = placed{x: x, y: y, w: w, h: h, cx: cx, cy: y + h/2, rank: r}
+			diagramW = max(diagramW, x+w)
+			if sizes.extraH[idx] > 0 && sizes.selfLabelW[idx] > 0 {
+				diagramW = max(diagramW, x+w+2+sizes.selfLabelW[idx])
+			}
+		}
+	}
+
+	contentW := diagramW
+	for _, e := range g.edges {
+		if e.from == e.to || e.label == "" {
+			continue
+		}
+		lw := min(stringWidth(e.label), maxLabel)
+		if ranks[e.to] == ranks[e.from]+1 {
+			contentW = max(contentW, pl[e.to].cx+2+lw)
+		} else {
+			contentW = max(contentW, diagramW+lw+1)
+		}
+	}
+
+	edgeLane := make([]int, len(g.edges))
+	lanes := laneSpans(g, ranks, pl, true)
+	canvasW, laneBase := contentW, 0
+	if len(lanes) > 0 {
+		assigned, count := assignTracks(lanes)
+		for _, a := range assigned {
+			edgeLane[a.edge] = a.slot
+		}
+		canvasW = contentW + 1 + count
+		laneBase = contentW + 1
+	}
+
+	return routePlan{
+		canvasW:  canvasW,
+		canvasH:  canvasH,
+		bandEnd:  bandEnd,
+		edgeBus:  edgeBus,
+		laneBase: laneBase,
+		edgeLane: edgeLane,
+	}
+}
+
+// placeLR places nodes for Right/Left graphs: y-centers from
+// assign_positions with one-row separation, rank columns stacked
+// horizontally with label-aware gaps, and lanes appended below
+// (mermaid.rs:2295).
+func placeLR(ranks []int, maxRank int, byRank [][]int, sizes *nodeSizes, g *graph, pl []placed) routePlan {
+	colW := make([]int, len(byRank))
+	for r, row := range byRank {
+		w := 0
+		for _, i := range row {
+			w = max(w, sizes.boxW[i])
+		}
+		colW[r] = w
+	}
+
+	maxLabelW := 0
+	for _, e := range g.edges {
+		if (e.from == e.to || ranks[e.to] == ranks[e.from]+1) && e.label != "" {
+			maxLabelW = max(maxLabelW, min(stringWidth(e.label), maxLabel))
+		}
+	}
+	baseGap := max(gapX+1, maxLabelW+3)
+
+	centers := assignPositions(byRank, sizes.layH, 1, g.edges, ranks)
+
+	edgeBus := make([]int, len(g.edges))
+	busTracks := make([]int, maxRank+1)
+	for r := 0; r < maxRank; r++ {
+		spans := busSpansTD(g, ranks, centers, r, true)
+		if len(spans) == 0 {
+			continue
+		}
+		assigned, count := assignTracks(spans)
+		for _, a := range assigned {
+			edgeBus[a.edge] = a.slot
+		}
+		busTracks[r] = count
+	}
+
+	rankX := make([]int, maxRank+1)
+	for r := 1; r <= maxRank; r++ {
+		gap := max(baseGap, busTracks[r-1]+1)
+		rankX[r] = rankX[r-1] + colW[r-1] + gap
+	}
+	lastSelf := 0
+	for _, i := range byRank[maxRank] {
+		if sizes.extraH[i] > 0 && sizes.selfLabelW[i] > 0 {
+			lastSelf = max(lastSelf, 2+sizes.selfLabelW[i])
+		}
+	}
+	canvasW := rankX[maxRank] + colW[maxRank] + lastSelf
+	bandEnd := make([]int, maxRank+1)
+	for r := 0; r <= maxRank; r++ {
+		bandEnd[r] = rankX[r] + colW[r]
+	}
+
+	diagramH := 1
+	for r, row := range byRank {
+		x := rankX[r]
+		for _, idx := range row {
+			w, h := sizes.boxW[idx], sizes.boxH[idx]
+			cy := centers[idx]
+			y := satSub(cy, (h+sizes.extraH[idx])/2)
+			pl[idx] = placed{x: x, y: y, w: w, h: h, cx: x + w/2, cy: y + h/2, rank: r}
+			diagramH = max(diagramH, y+h+sizes.extraH[idx])
+		}
+	}
+
+	edgeLane := make([]int, len(g.edges))
+	lanes := laneSpans(g, ranks, pl, false)
+	canvasH, laneBase := diagramH, 0
+	if len(lanes) > 0 {
+		assigned, count := assignTracks(lanes)
+		for _, a := range assigned {
+			edgeLane[a.edge] = a.slot
+		}
+		canvasH = diagramH + 1 + count
+		laneBase = diagramH + 1
+	}
+
+	return routePlan{
+		canvasW:  canvasW,
+		canvasH:  canvasH,
+		bandEnd:  bandEnd,
+		edgeBus:  edgeBus,
+		laneBase: laneBase,
+		edgeLane: edgeLane,
+	}
+}
+
+// drawBox draws a node box (mermaid.rs:2710): corners are set with the
+// border class while the sides are mask-drawn — an upstream quirk leaves
+// sides classed as Edge — then the whole rect is marked occupied and the
+// wrapped label lines are centered inside with CONT continuation cells for
+// wide glyphs.
+func drawBox(c *canvas, p *placed, lines []string, sh shape) {
+	x, y, w, h := p.x, p.y, p.w, p.h
+	right := x + w - 1
+	bottom := y + h - 1
+
+	tl, tr, bl, br := '┌', '┐', '└', '┘'
+	if sh == shapeRound || sh == shapeDiamond {
+		tl, tr, bl, br = '╭', '╮', '╰', '╯'
+	}
+	c.set(x, y, tl, clsBorder)
+	c.set(right, y, tr, clsBorder)
+	c.set(x, bottom, bl, clsBorder)
+	c.set(right, bottom, br, clsBorder)
+
+	for cx := x + 1; cx < right; cx++ {
+		c.addBits(cx, y, bitL|bitR)
+		c.addBits(cx, bottom, bitL|bitR)
+	}
+	for cy := y + 1; cy < bottom; cy++ {
+		c.addBits(x, cy, bitU|bitD)
+		c.addBits(right, cy, bitU|bitD)
+	}
+
+	for cy := y; cy <= bottom; cy++ {
+		for cx := x; cx <= right; cx++ {
+			if c.inBounds(cx, cy) {
+				c.occupied[c.idx(cx, cy)] = true
+			}
+		}
+	}
+
+	inner := max(satSub(w, 2*pad+2), 1)
+	for li, line := range lines {
+		row := y + 1 + li
+		text := fitLabel(line, inner)
+		cur := x + 1 + pad + satSub(inner, stringWidth(text))/2
+		for _, ch := range text {
+			cw := max(charWidth(ch), 1)
+			c.set(cur, row, ch, clsText)
+			// Wide glyphs (CJK, emoji) own a second column; mark it as a
+			// continuation so the line builder doesn't emit a stray space.
+			for k := 1; k < cw; k++ {
+				c.set(cur+k, row, cont, clsText)
+			}
+			cur += cw
+		}
+	}
+}
+
+// headGlyph maps an edge head to its glyph; Triangle takes the hollow twin
+// of the given arrow, None and Arrow keep the arrow itself (mermaid.rs:2793).
+func headGlyph(h head, arrow rune) rune {
+	switch h {
+	case headCircle:
+		return 'o'
+	case headCross:
+		return '×'
+	case headDiamondFill:
+		return '◆'
+	case headDiamondOpen:
+		return '◇'
+	case headTriangle:
+		switch arrow {
+		case '▼':
+			return '▽'
+		case '▲':
+			return '△'
+		case '◄':
+			return '◁'
+		case '▶':
+			return '▷'
+		}
+		return arrow
+	default:
+		return arrow
+	}
+}
+
+// placeLabel writes an edge label with the maxLabel fit, silently truncating
+// at the canvas edge or the first obstructed cell (mermaid.rs:2919).
+func placeLabel(c *canvas, label string, row, startX int) {
+	if row >= c.h {
+		return
+	}
+	text := fitLabel(label, maxLabel)
+	x := startX
+	for _, ch := range text {
+		cw := max(charWidth(ch), 1)
+		if x+cw > c.w {
+			break
+		}
+		blocked := false
+		for k := 0; k < cw; k++ {
+			i := c.idx(x+k, row)
+			if c.ch[i] != ' ' || c.mask[i] != 0 || c.occupied[i] {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			break
+		}
+		c.set(x, row, ch, clsEdgeLabel)
+		for k := 1; k < cw; k++ {
+			c.set(x+k, row, cont, clsEdgeLabel)
+		}
+		x += cw
+	}
+}
+
 // trackSpan is one bus/lane occupancy interval: cross-axis span [s, e],
 // endpoint node indices, and the owning edge index (the tuple sorted by
 // assignTracks, mermaid.rs:2398).

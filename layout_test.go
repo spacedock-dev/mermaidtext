@@ -687,6 +687,61 @@ func TestFlowchartRenderDeterministic(t *testing.T) {
 	}
 }
 
+// Go-specific: the width check is exact — canvas_w > max_width falls back
+// (mermaid.rs:1884), so the natural width renders and one column less does
+// not; height is never checked against the cap.
+func TestFlowchartWidthBoundary(t *testing.T) {
+	src := "flowchart LR\n A[Start] --> B{Approve?} -->|yes| C[Ship]"
+	natural := maxLineWidth(renderAt(t, src, 0).PlainLines)
+	at := renderAt(t, src, natural)
+	if at.Fallback {
+		t.Errorf("width == canvas width must render art:\n%s", strings.Join(at.PlainLines, "\n"))
+	}
+	above := renderAt(t, src, natural+1)
+	if above.Fallback {
+		t.Errorf("width above canvas width must render art")
+	}
+	below := renderAt(t, src, natural-1)
+	if !below.Fallback || below.FallbackReason != FallbackTooWide {
+		t.Errorf("width below canvas width must fall back too-wide: %+v", below.FallbackReason)
+	}
+}
+
+// Go-specific: hostile or truncated flowchart-shaped input never panics and
+// always yields visible output with the span/plain invariant intact.
+func TestFlowchartHostileInputsNeverPanic(t *testing.T) {
+	srcs := []string{
+		"graph TD\n A[",
+		"graph TD\n A[\"unterminated",
+		"graph LR\n A --> ",
+		"graph TD\n --> B",
+		"graph TD\n subgraph\n end",
+		"graph TD\n end\n end\n A --> B",
+		"graph TD\n A & --> B",
+		"graph TD\n A ((x)) --> B",
+		"graph TD\n A(((x))) --> B",
+		"graph TD\n A -->|unclosed B",
+		"graph TD\n A <--> A",
+		"graph BT\n A --> A",
+		"flowchart RL\n A -->|label| A\n A --> B",
+		"graph\nA;;;B",
+		"graph TD\n 日本語 --> ゑ[日本語ラベル]",
+	}
+	for _, src := range srcs {
+		for _, width := range []int{0, 10, 120} {
+			art, ok := Render(src, Options{MaxWidth: width})
+			if !ok {
+				t.Errorf("Render(%q, %d) must produce art", src, width)
+				continue
+			}
+			assertSpanPlainParity(t, art)
+			if len(art.PlainLines) == 0 {
+				t.Errorf("Render(%q, %d) produced no lines", src, width)
+			}
+		}
+	}
+}
+
 // Go-specific: a fully blank canvas row keeps an empty styled line so the
 // span/plain invariant holds (PORTING.md section 7; upstream emits a
 // full-width space span while the plain line trims to "").

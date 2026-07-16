@@ -8,85 +8,9 @@ package mermaidtext
 
 import "sort"
 
-// satSub is saturating subtraction: usize semantics clamp at zero.
-func satSub(a, b int) int {
-	if a < b {
-		return 0
-	}
-	return a - b
-}
-
 // divCeil divides rounding up, for positive operands (Rust usize::div_ceil).
 func divCeil(a, b int) int {
 	return (a + b - 1) / b
-}
-
-// shape selects a node box's corner glyphs (mermaid.rs:95). Diamond draws
-// with rounded corners exactly like Round (mermaid.rs:2716).
-type shape uint8
-
-const (
-	shapeRect shape = iota
-	shapeRound
-	shapeDiamond
-)
-
-// placed is a node's canvas footprint: origin, size, connection center, and
-// rank (mermaid.rs:1719).
-type placed struct {
-	x, y, w, h, cx, cy, rank int
-}
-
-// drawBox draws a box with fitted, centered label lines, marking its whole
-// footprint occupied so later mask segments skip it (mermaid.rs:2710).
-func drawBox(c *canvas, p placed, lines []string, sh shape) {
-	right := p.x + p.w - 1
-	bottom := p.y + p.h - 1
-
-	tl, tr, bl, br := '┌', '┐', '└', '┘'
-	if sh == shapeRound || sh == shapeDiamond {
-		tl, tr, bl, br = '╭', '╮', '╰', '╯'
-	}
-	c.set(p.x, p.y, tl, clsBorder)
-	c.set(right, p.y, tr, clsBorder)
-	c.set(p.x, bottom, bl, clsBorder)
-	c.set(right, bottom, br, clsBorder)
-
-	for cx := p.x + 1; cx < right; cx++ {
-		c.addBits(cx, p.y, bitL|bitR)
-		c.addBits(cx, bottom, bitL|bitR)
-	}
-	for cy := p.y + 1; cy < bottom; cy++ {
-		c.addBits(p.x, cy, bitU|bitD)
-		c.addBits(right, cy, bitU|bitD)
-	}
-
-	for cy := p.y; cy <= bottom; cy++ {
-		for cx := p.x; cx <= right; cx++ {
-			if c.inBounds(cx, cy) {
-				c.occupied[c.idx(cx, cy)] = true
-			}
-		}
-	}
-
-	inner := max(satSub(p.w, 2*pad+2), 1)
-	for li, line := range lines {
-		row := p.y + 1 + li
-		text := fitLabel(line, inner)
-		tw := stringWidth(text)
-		textX := p.x + 1 + pad + satSub(inner, tw)/2
-		cur := textX
-		for _, ch := range text {
-			cw := max(charWidth(ch), 1)
-			c.set(cur, row, ch, clsText)
-			// Wide glyphs (CJK, emoji) own a second column; mark it as a
-			// continuation so the line builder doesn't emit a stray space.
-			for k := 1; k < cw; k++ {
-				c.set(cur+k, row, cont, clsText)
-			}
-			cur += cw
-		}
-	}
 }
 
 // noteGeometry returns the left column and total width of a 3-row note box
@@ -240,7 +164,7 @@ func layoutSequence(seq *sequence, maxWidth int) (Art, FallbackReason) {
 				cx: xs[i],
 				cy: by + 1,
 			}
-			drawBox(c, p, labels[i:i+1], shapeRect)
+			drawBox(c, &p, labels[i:i+1], shapeRect)
 		}
 	}
 	// Note boxes are drawn before the lifelines so seg_v skips their
@@ -251,7 +175,7 @@ func layoutSequence(seq *sequence, maxWidth int) (Art, FallbackReason) {
 		}
 		x, w := noteGeometry(xs, it.anchor, stringWidth(it.text))
 		p := placed{x: x, y: rows[k], w: w, h: 3, cx: x + w/2, cy: rows[k] + 1}
-		drawBox(c, p, []string{it.text}, shapeRect)
+		drawBox(c, &p, []string{it.text}, shapeRect)
 	}
 	for _, x := range xs {
 		c.junction(x, boxH-1, bitD)
@@ -349,25 +273,4 @@ func layoutSequence(seq *sequence, maxWidth int) (Art, FallbackReason) {
 		PlainLines:  plainLines,
 		DiagramType: "sequenceDiagram",
 	}, FallbackNone
-}
-
-// drawSeqText writes free-floating text, zeroing the mask under every cell
-// so spaces truly blank lifeline bits, and marking wide-glyph continuation
-// cells (mermaid.rs:3488). Zero-width chars occupy one cell here.
-func drawSeqText(c *canvas, text string, x, y int, cl cls) {
-	cur := x
-	for _, ch := range text {
-		cw := max(charWidth(ch), 1)
-		for k := 0; k < cw; k++ {
-			if c.inBounds(cur+k, y) {
-				c.mask[c.idx(cur+k, y)] = 0
-			}
-			g := ch
-			if k > 0 {
-				g = cont
-			}
-			c.set(cur+k, y, g, cl)
-		}
-		cur += cw
-	}
 }

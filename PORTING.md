@@ -197,18 +197,22 @@ access, see section 6) plus a CLI under `cmd/`.
 | Go file | Upstream sections (mermaid.rs anchors) |
 |---|---|
 | `art.go` | `MermaidStyles` → Role enum (:14-21), `MermaidArt` → `Art` (:23-27), `render` entry point and parser dispatch (:61-93), `style_for` → role mapping (:1615) |
-| `limits.go` | All named constants (:29-48), `Oversize` (:54-58), `MAX_MEMBERS` (:926), `ENTITY_LOOKAHEAD` (:494), `SEQ_GAP` (:3006) |
+| `limits.go` | All named constants (:29-48), `MAX_MEMBERS` (:926), `ENTITY_LOOKAHEAD` (:494), `SEQ_GAP` (:3006) |
+| `width.go` | `char_width` (:50), `is_id_char` (:385) and the Rust `char::is_alphanumeric` shim |
+| `statements.go` | `split_statements` (:278, shared by every parser), `flush_statement` (:303), `skip_spaces` (:378) |
 | `graph.go` | `Shape` (:95), `Node` (:102), `Head` (:107), `LineKind` (:118), `Edge` (:125), `Dir` (:134), `Group` (:142), `Graph` (:148), `node_index` (:160), `node_label` (:179) |
-| `parse_flowchart.go` | `parse_graph` (:188), `parse_subgraph_decl` (:261), `split_statements` (:278, shared by every parser), `flush_statement` (:303), `parse_statement` (:311), `parse_node_group` (:359), `skip_spaces` (:378), `is_id_char` (:385), `parse_node` (:389), `read_shape` (:436), `is_link_char` (:626), `parse_link` (:630), `line_kind` (:711), `trailing_head` (:721), `non_empty` (:733) |
-| `labels.go` | `char_width` (:50), `clean_label` (:471), `decode_html_entities` (:494), `decode_entity_body` (:533), `strip_markdown` (:552), `HTML_FORMAT_TAGS` (:570), `strip_html_tags` (:575), `html_tag_at` (:600), `wrap_label` (:2620), `fit_label` (:2692) |
+| `parse_flowchart.go` | flowchart arm of `render` → `renderFlowchart` (:70-77, :87-92), `parse_graph` (:188), `parse_subgraph_decl` (:261), `parse_statement` (:311), `parse_node_group` (:359), `parse_node` (:389), `read_shape` (:436), `is_link_char` (:626), `parse_link` (:630), `line_kind` (:711), `trailing_head` (:721), `non_empty` (:733, as the empty-string convention), ASCII case helpers |
+| `labels.go` | `clean_label` (:471), `decode_html_entities` (:494), `decode_entity_body` (:533), `strip_markdown` (:552), `HTML_FORMAT_TAGS` (:570), `strip_html_tags` (:575), `html_tag_at` (:600), `wrap_label` (:2620), `fit_label` (:2692) |
 | `parse_state.go` | `parse_state` (:737), `parse_state_decl` (:813), `parse_transition` (:847), `state_endpoint` (:902), `parse_state_desc` (:910) |
 | `parse_class.go` | `CLASS_OPS` (:927), `ClassInfo` (:944), `parse_class` (:951), `sync_infos` (:1075), `push_member` (:1081), `parse_class_relation` (:1101), `char_byte` (:1159), `strip_cardinality_suffix` (:1166), `strip_cardinality_prefix` (:1176), `display_generics` (:1186) |
 | `parse_er.go` | `parse_er` (:1200), `er_entity` (:1286), `split_er_relationship` (:1301), `parse_er_op` (:1310), `er_card` (:1322), `push_er_attribute` (:1332) |
-| `canvas.go` | Direction bits `U/D/L/R` (:1383), `Cls` (:1388), `STY_*` (:1397), `Canvas` and methods `new`/`idx`/`set`/`add_bits`/`blit`/`junction`/`seg_v`/`seg_h`/`finalize_mask`/`flip_vertical`/`flip_horizontal`/`to_lines` (:1401-1613), `mask_char` (:1625), `dotted_char` (:1642), `thick_char` (:1650), `flip_glyph_v` (:1667), `flip_glyph_h` (:1693), `draw_class_box` (:2104), `draw_frame` (:2135), `draw_box` (:2710) |
-| `layout.go` | `render_class` (:1351), `Placed` (:1719), `NodeSizes` (:1729), `layout_flowchart` (:1738), `NodeExtra` (:1757), `layout_canvas` (:1763), `Item` (:1936), `render_grouped` (:1942), `build_scope` (:2028), `bus_spans_td` (:2144), `lane_spans` (:2171), `place_td` (:2194), `place_lr` (:2295), `RoutePlan` (:2390), `assign_tracks` (:2398), `order_ranks` (:2426), `sort_by_barycenter` (:2488), `count_crossings` (:2506), `assign_positions` (:2527), `relax_rank` (:2576), `compute_ranks` (:2945), `dfs_dag` (:2976) |
-| `route.go` | `route_forward` (:2760), `head_glyph` (:2793), `route_self` (:2810), `route_back` (:2835), `route_forward_lr` (:2865), `route_back_lr` (:2894), `place_label` (:2919) |
-| `parse_sequence.go` | `SEQ_OPS` (:3007), `SeqHead` (:3018), `NoteAnchor` (:3024), `SeqItem` (:3030), `Sequence` (:3047), `Sequence::participant` (:3054), `parse_sequence` (:3070), `parse_note_anchor` (:3179), `parse_seq_message` (:3208), the sequence arm of `render` as `renderSequence` (:82-91); helpers `firstToken`/`asciiLower` (Rust `split_whitespace().next()`, `to_ascii_lowercase`) usable by the other parsers |
-| `sequence_layout.go` | `note_geometry` (:3244), `layout_sequence` (:3259), `draw_seq_text` (:3488); plus interim copies of `Shape` (:95), `Placed` (:1719), `draw_box` (:2710) and the `satSub`/`divCeil` arithmetic helpers pending the flowchart slice (section 7, item 7) |
+| `canvas.go` | Direction bits `U/D/L/R` (:1383), `Cls` (:1388), `STY_*` (:1397), `Canvas` and methods `new`/`idx`/`set`/`add_bits`/`blit`/`junction`/`seg_v`/`seg_h`/`finalize_mask`/`flip_vertical`/`flip_horizontal`/`to_lines` (:1401-1613), `mask_char` (:1625), `dotted_char` (:1642), `thick_char` (:1650), `flip_glyph_v` (:1667), `flip_glyph_h` (:1693) |
+| `layout.go` | `Oversize` (:54-58), `Placed` (:1719), `NodeSizes` (:1729), `layout_flowchart` (:1738), `NodeExtra` (:1757; Plain and Frame — Compartments lands with the class slice), `layout_canvas` (:1763), `bus_spans_td` (:2144), `lane_spans` (:2171), `place_td` (:2194), `place_lr` (:2295), `RoutePlan` (:2390), `assign_tracks` (:2398), `order_ranks` (:2426), `sort_by_barycenter` (:2488), `count_crossings` (:2506), `assign_positions` (:2527), `relax_rank` (:2576), `draw_box` (:2710), `head_glyph` (:2793), `place_label` (:2919), `compute_ranks` (:2945), `dfs_dag` (:2976), `canvasArt` blank-row adapter (section 7, item 4) |
+| `grouped.go` | `Item` (:1936), `render_grouped` (:1942), `build_scope` (:2028), `draw_frame` (:2135), `draw_seq_text` (:3488, shared — the sequence and class slices must reuse this, not redefine it) |
+| `route.go` | `route_forward` (:2760), `route_self` (:2810), `route_back` (:2835), `route_forward_lr` (:2865), `route_back_lr` (:2894) |
+| (pending, class slice) | `render_class` (:1351), `draw_class_box` (:2104), the `Compartments` variant of `NodeExtra` and its sizing branches in `layout_canvas` |
+| `parse_sequence.go` | `SEQ_OPS` (:3007), `SeqHead` (:3018), `NoteAnchor` (:3024), `SeqItem` (:3030), `Sequence` (:3047), `Sequence::participant` (:3054), `parse_sequence` (:3070), `parse_note_anchor` (:3179), `parse_seq_message` (:3208), the sequence arm of `render` as `renderSequence` (:82-91); helpers `firstToken`/`asciiLower` (shared with later parsers) |
+| `sequence_layout.go` | `note_geometry` (:3244), `layout_sequence` (:3259); `draw_seq_text` lives in grouped.go |
 | `fallback.go` | `TOO_WIDE_HINT` (:3503), `fallback` (:3506), `chunk_line` (:3576), `wrap_words` (:3601), `first_word` (:3627) |
 | `cmd/mermaidtext/main.go` | No upstream analog — new CLI wrapper around `render` (input, width, plain output) |
 
@@ -304,38 +308,41 @@ Go behavior, and why the divergence is intentional.)
 4. **Blank styled rows vs the span/plain invariant.** Upstream `to_lines`
    (mermaid.rs:1572) emits a full-width styled line of spaces for an
    all-blank row while the plain line trims to `""`. The Go API invariant
-   requires concatenated span text to equal the plain line. Resolution
-   (sequence slice, the first to surface canvas output through `Art`):
-   `canvas.toLines` itself keeps mirroring upstream, and the layout
-   function empties the styled line (`nil` spans) for every row whose
-   plain line is `""` before building `Art` (sequence_layout.go,
-   `layoutSequence`; exercised by `TestSequenceGoldenParticipantsOnly`).
-   Later slices that surface canvas output must apply the same emptying.
-5. **Sequence parse failure reports `FallbackUnsupported`.** Upstream
-   cannot distinguish "no parser matched" from "sequence matched the
-   header but a statement failed" (mermaid.rs:87-92 both fall to the same
-   frame). The Go `renderSequence` mirrors the dispatch exactly: a parse
-   failure declines (`matched=false`), and because sequence is the last
-   parser the frame reports `FallbackUnsupported`, never
-   `FallbackInvalid`. Successful sequence art sets
-   `DiagramType = "sequenceDiagram"`.
-6. **Saturating multiplication for the cell cap.** Upstream compares
+   requires concatenated span text to equal the plain line, so `canvasArt`
+   (layout.go) empties the styled line of every row whose plain line is `""`
+   when canvas output surfaces through `Art`; `layoutSequence`
+   (sequence_layout.go) applies the same emptying for sequence art
+   (exercised by `TestSequenceGoldenParticipantsOnly`). `canvas.toLines`
+   itself still mirrors upstream. Plain-line output is unaffected; only
+   spans of pure spaces on otherwise blank rows disappear.
+5. **Parse failures decline instead of reporting `FallbackInvalid`.**
+   Upstream parsers returning `None` — bad header, statement failure, or a
+   cap overflow — make `render` fall through to the next parsers and then
+   the framed fallback (mermaid.rs:70-92). `renderFlowchart` and
+   `renderSequence` mirror this exactly by returning matched=false for
+   every parse failure, so invalid input reports `FallbackUnsupported`.
+   `FallbackInvalid` is reserved for parsers that choose to report the
+   header-matched-but-failed distinction; none do currently, keeping
+   dispatch behavior byte-identical to upstream.
+6. **`DiagramType` on success names the family.** Successful renders
+   report `"flowchart"` (for both `graph` and `flowchart` headers) or
+   `"sequenceDiagram"`; fallback art keeps reporting the source's first
+   word as written. Upstream has no analog field.
+7. **Saturating multiplication for the cell cap.** Upstream compares
    `canvas_w.saturating_mul(canvas_h) > MAX_CANVAS_CELLS`
    (mermaid.rs:3372). The Go port uses the overflow-free equivalent
    `canvasW > maxCanvasCells/canvasH`, which decides identically for all
    positive operands without needing saturation.
-7. **Interim duplicate primitives in sequence_layout.go (merge note, not
-   a behavioral difference).** `shape`/`shapeRect`/`shapeRound`/
+8. **Duplicate primitives from parallel porting (resolved).** The sequence
+   slice temporarily defined `shape`/`shapeRect`/`shapeRound`/
    `shapeDiamond` (mermaid.rs:95), `placed` (mermaid.rs:1719), `drawBox`
-   (mermaid.rs:2710), and the `satSub`/`divCeil` helpers are faithful
-   ports defined in sequence_layout.go because the flowchart slice that
-   owns their mapped files (graph.go/layout.go/canvas.go) runs in a
-   parallel worktree. Merge policy (agreed with the orchestrator): the
-   flowchart slice's copies are canonical; delete the sequence copies on
-   redeclaration and re-run the sequence tests as an equivalence check.
-   `firstToken`/`asciiLower` (parse_sequence.go) may likewise be wanted
-   by the state/class/ER parsers and should be shared, not re-declared.
-8. **Invalid UTF-8 input → U+FFFD replacement.** Upstream receives Rust
+   (mermaid.rs:2710), `drawSeqText` (mermaid.rs:3488), and `satSub`/
+   `divCeil` in sequence_layout.go while the flowchart slice ported their
+   mapped owners in a parallel worktree. At merge the flowchart copies
+   (graph.go/layout.go/grouped.go) became canonical, the sequence copies
+   were deleted, and the sequence golden tests re-ran green against the
+   canonical copies as an equivalence check.
+9. **Invalid UTF-8 input → U+FFFD replacement.** Upstream receives Rust
    `&str`, which is valid UTF-8 by construction, so this input class cannot
    exist upstream. Go strings can carry arbitrary bytes; `Render` replaces
    invalid sequences with U+FFFD before parsing (art.go) so all output lines

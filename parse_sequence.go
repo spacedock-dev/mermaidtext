@@ -123,17 +123,6 @@ func firstToken(st string) string {
 	return st
 }
 
-// asciiLower lowercases ASCII letters only, mirroring Rust
-// to_ascii_lowercase/eq_ignore_ascii_case; byte length is preserved.
-func asciiLower(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + ('a' - 'A')
-		}
-		return r
-	}, s)
-}
-
 // parseSequence parses sequenceDiagram source (mermaid.rs:3070). ok=false
 // (any malformed statement, a missing operator, caps exceeded, or no
 // participants) sends the source to the framed fallback.

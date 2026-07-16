@@ -307,3 +307,54 @@ func TestStripMarkdownPreservesSnakeCaseInteriors(t *testing.T) {
 		}
 	}
 }
+
+// Deliberate divergence from the pinned upstream (PORTING.md §7): a literal
+// \n escape in a label is a line break, since upstream offers no multi-line
+// label mechanism at all (<br> strips to a space). Repo issue #1.
+func TestWrapLabelSplitsOnEscapedNewline(t *testing.T) {
+	cases := []struct {
+		name  string
+		label string
+		want  []string
+	}{
+		{"single break", `First line\nsecond line`, []string{"First line", "second line"}},
+		{"multiple breaks", `a\nb\nc`, []string{"a", "b", "c"}},
+		{"empty segment keeps blank line", `a\n\nb`, []string{"a", "", "b"}},
+		{"no escape unchanged", "plain label", []string{"plain label"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := wrapLabel(tc.label, wrapWidth, maxLines)
+			if len(got) != len(tc.want) {
+				t.Fatalf("wrapLabel(%q) = %q, want %q", tc.label, got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Errorf("line %d = %q, want %q", i, got[i], tc.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestWrapLabelEscapedNewlineSegmentsStillWrap(t *testing.T) {
+	// A long segment after a \n break still word-wraps within the width.
+	lines := wrapLabel(`short\nthis segment is far too long for one line`, 12, maxLines)
+	if lines[0] != "short" {
+		t.Fatalf("first segment must stand alone: %q", lines)
+	}
+	if len(lines) < 3 {
+		t.Fatalf("long segment must wrap into more lines: %q", lines)
+	}
+}
+
+func TestWrapLabelEscapedNewlineRespectsMaxLines(t *testing.T) {
+	lines := wrapLabel(`a\nb\nc\nd\ne\nf`, wrapWidth, maxLines)
+	if len(lines) != maxLines {
+		t.Fatalf("cap must hold: got %d lines %q", len(lines), lines)
+	}
+	last := lines[len(lines)-1]
+	if !strings.HasSuffix(last, "…") {
+		t.Errorf("capped last line must be ellipsized: %q", last)
+	}
+}

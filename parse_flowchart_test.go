@@ -7,6 +7,7 @@
 package mermaidtext
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -452,5 +453,30 @@ func TestSkippedStatementKeywords(t *testing.T) {
 	}
 	if g.dir != dirDown {
 		t.Errorf("direction statements are ignored; dir = %d, want dirDown", g.dir)
+	}
+}
+
+// Repo issue #1: escaped newlines in quoted labels render as box rows and do
+// not inflate the box width. Deliberate divergence from upstream
+// (PORTING.md §7).
+func TestFlowchartLabelEscapedNewlineRendersRows(t *testing.T) {
+	src := "flowchart LR\n  A[\"First line\\nsecond line\"] --> B[Done]"
+	art, ok := Render(src, Options{MaxWidth: 120})
+	if !ok || art.Fallback {
+		t.Fatalf("must render: ok=%v fallback=%v", ok, art.Fallback)
+	}
+	joined := strings.Join(art.PlainLines, "\n")
+	if strings.Contains(joined, `\n`) {
+		t.Fatalf("escape must not render literally:\n%s", joined)
+	}
+	if !strings.Contains(joined, "First line") || !strings.Contains(joined, "second line") {
+		t.Fatalf("both label rows must render:\n%s", joined)
+	}
+	// Width follows the longest rendered row ("second line", 11 cols), not
+	// the unsplit escape text: inner 11 + pads + borders = 15 columns.
+	for _, line := range art.PlainLines {
+		if strings.HasPrefix(line, "┌") && stringWidth(line) > 20 {
+			t.Errorf("box top too wide (%d): %q", stringWidth(line), line)
+		}
 	}
 }

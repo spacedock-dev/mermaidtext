@@ -370,3 +370,13 @@ Go behavior, and why the divergence is intentional.)
     distinguishable from an absent one, exactly matching upstream's
     Option semantics (an empty annotation still renders a `«»` title
     line, mermaid.rs:1364).
+12. **Literal `\n` escapes in boxed labels are line breaks.** Upstream
+    renders the two characters (its own test at mermaid.rs:3766 embeds `\n`
+    in labels and expects no break) and strips `<br>` to a space, so it has
+    no multi-line label mechanism at all. Following Mermaid.js semantics,
+    `wrapLabel` (labels.go) splits on the two-character sequence `\n` before
+    word-wrapping; each segment wraps independently and the `MAX_LINES` cap
+    with its ellipsis applies to the total. Box sizing follows the rendered
+    rows, so escapes no longer inflate widths. Parse-level label strings are
+    unchanged (the escape survives in `Node.label`); only rendering splits.
+    Repo issue #1; `<br>` → space stays upstream-faithful.

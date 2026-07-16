@@ -43,6 +43,10 @@ including exact parsing rules and upstream line anchors, are in
   `|text|`, inline labels `A -- text --> B`, chained statements
   `A --> B --> C`, fan-out `A & B --> C & D`.
 - Nested titled subgraphs (quoted, bracketed, or id-only titles).
+- Literal `\n` escapes in labels render as line breaks (in every diagram
+  family's boxed labels) — a deliberate divergence from the pinned upstream,
+  which renders the two characters; see PORTING.md §7. `<br>` still strips
+  to a space, as upstream does.
 - Ignored without failing: `classDef`, `class`, `style`, `linkStyle`, `click`,
   `direction`.
 - Not supported: styling and interactivity; triple-circle `A(((x)))`

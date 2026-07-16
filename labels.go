@@ -237,7 +237,35 @@ func isASCIIAlphanumeric(r rune) bool {
 // most maxLinesCap lines, truncating overflow with an ellipsis
 // (mermaid.rs:2620). Per-char chunk widths floor at 1 column while whole-word
 // widths count zero-width chars as 0 — a deliberate upstream mismatch.
+// A literal `\n` escape is a hard line break — a deliberate divergence from
+// the pinned upstream, which renders the two characters (PORTING.md §7).
 func wrapLabel(label string, width, maxLinesCap int) []string {
+	var lines []string
+	for _, segment := range strings.Split(label, `\n`) {
+		lines = append(lines, wrapSegment(segment, width)...)
+	}
+	if len(lines) > maxLinesCap {
+		lines = lines[:maxLinesCap]
+		target := max(width-1, 1)
+		var s strings.Builder
+		sw := 0
+		for _, ch := range lines[len(lines)-1] {
+			cw := max(charWidth(ch), 1)
+			if sw+cw > target {
+				break
+			}
+			s.WriteRune(ch)
+			sw += cw
+		}
+		s.WriteRune('…')
+		lines[len(lines)-1] = s.String()
+	}
+	return lines
+}
+
+// wrapSegment word-wraps one break-free segment to width columns, always
+// returning at least one (possibly empty) line.
+func wrapSegment(label string, width int) []string {
 	if width < 1 {
 		width = 1
 	}
@@ -297,22 +325,6 @@ func wrapLabel(label string, width, maxLinesCap int) []string {
 	}
 	if len(lines) == 0 {
 		lines = append(lines, "")
-	}
-	if len(lines) > maxLinesCap {
-		lines = lines[:maxLinesCap]
-		target := max(width-1, 1)
-		var s strings.Builder
-		sw := 0
-		for _, ch := range lines[len(lines)-1] {
-			cw := charW(ch)
-			if sw+cw > target {
-				break
-			}
-			s.WriteRune(ch)
-			sw += cw
-		}
-		s.WriteRune('…')
-		lines[len(lines)-1] = s.String()
 	}
 	return lines
 }

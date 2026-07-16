@@ -280,4 +280,32 @@ to the API surface unless listed under "Discovered during porting".
 (Record each difference here as it is found, with the mermaid.rs anchor, the
 Go behavior, and why the divergence is intentional.)
 
-- None yet.
+1. **Too-wide hint styling → `RoleBorder`.** Upstream renders the hint lines
+   in `styles.border` plus the ITALIC modifier (mermaid.rs:3563-3572). `Role`
+   carries no modifier concept, so the hint spans are tagged plain
+   `RoleBorder`. Plain-line output is identical.
+2. **Width backend.** `charWidth`/`stringWidth` (width.go) wrap
+   `github.com/mattn/go-runewidth` with a pinned
+   `Condition{EastAsianWidth: false, StrictEmojiNeutral: true}`, so the
+   `RUNEWIDTH_EASTASIAN` environment variable cannot change output.
+   `stringWidth` is the plain sum of `charWidth` over runes — the
+   unicode-width 0.1 str-width semantics upstream relies on (no grapheme
+   clustering). The two libraries' Unicode tables could disagree on exotic
+   codepoints; the classes the renderer depends on (control → 0,
+   combining → 0, ambiguous → narrow, CJK → 2) are asserted in
+   width_test.go.
+3. **Fallback metadata fields.** `Art` adds `DiagramType`, `Fallback`, and
+   `FallbackReason`, which have no upstream analog (upstream output is
+   indistinguishable across unsupported/invalid/oversize). For fallback art,
+   `DiagramType` is the source's first word — the same token shown in the
+   frame title. Until the family parsers land, every nonblank input reports
+   `FallbackUnsupported`; parsers that match a header but fail may report
+   `FallbackInvalid`, a distinction upstream cannot express.
+4. **Blank styled rows vs the span/plain invariant (pending, for the
+   flowchart slice).** Upstream `to_lines` (mermaid.rs:1572) emits a
+   full-width styled line of spaces for an all-blank row while the plain line
+   trims to `""`. The Go API invariant requires concatenated span text to
+   equal the plain line, so when canvas output is first surfaced through
+   `Art`, blank rows' styled lines must be emptied (or equivalently trimmed)
+   at the `Art` boundary. `canvas.toLines` itself mirrors upstream; record
+   the final resolution here when that slice lands.

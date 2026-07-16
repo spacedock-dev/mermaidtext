@@ -57,11 +57,11 @@ type nodeSizes struct {
 }
 
 // nodeExtra augments a node at draw time (mermaid.rs:1757): the zero value
-// is a plain wrapped-label box; frame holds a pre-rendered subgraph canvas.
-// The Compartments variant for class/ER boxes lands with the class-diagram
-// port (PORTING.md section 5).
+// is a plain wrapped-label box; frame holds a pre-rendered subgraph canvas;
+// compartments holds class/ER box sections.
 type nodeExtra struct {
-	frame *canvas
+	frame        *canvas
+	compartments [][]string
 }
 
 // routePlan is the placement output consumed by edge routing
@@ -135,11 +135,27 @@ func layoutCanvas(g *graph, extras []nodeExtra, maxWidth int) (*canvas, oversize
 	boxW := make([]int, n)
 	boxH := make([]int, n)
 	for i := 0; i < n; i++ {
-		if sub := extras[i].frame; sub != nil {
+		switch {
+		case extras[i].frame != nil:
+			sub := extras[i].frame
 			titleW := stringWidth(fitLabel(g.nodes[i].label, wrapWidth))
 			boxW[i] = max(sub.w+2, titleW+4)
 			boxH[i] = sub.h + 2
-		} else {
+		case extras[i].compartments != nil:
+			m := 1
+			rows, filled := 0, 0
+			for _, section := range extras[i].compartments {
+				for _, l := range section {
+					m = max(m, stringWidth(l))
+				}
+				rows += len(section)
+				if len(section) > 0 {
+					filled++
+				}
+			}
+			boxW[i] = m + 2*pad + 2
+			boxH[i] = rows + satSub(filled, 1) + 2
+		default:
 			m := 1
 			for _, l := range wrapped[i] {
 				m = max(m, stringWidth(l))
@@ -205,9 +221,12 @@ func layoutCanvas(g *graph, extras []nodeExtra, maxWidth int) (*canvas, oversize
 
 	c := newCanvas(canvasW, canvasH)
 	for i := 0; i < n; i++ {
-		if sub := extras[i].frame; sub != nil {
-			drawFrame(c, &pl[i], g.nodes[i].label, sub)
-		} else {
+		switch {
+		case extras[i].frame != nil:
+			drawFrame(c, &pl[i], g.nodes[i].label, extras[i].frame)
+		case extras[i].compartments != nil:
+			drawClassBox(c, &pl[i], extras[i].compartments)
+		default:
 			drawBox(c, &pl[i], wrapped[i], g.nodes[i].shape)
 		}
 	}

@@ -1,0 +1,13 @@
+# ABOUTME: Oracle that dumps unicode-width 0.2.0 char/str width facts as the
+# ABOUTME: parity contract for this module's charWidth/stringWidth port.
+[package]
+name = "width-oracle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Exact version pinned by upstream grok-build's Cargo.lock.
+unicode-width = "=0.2.0"
+
+[workspace]

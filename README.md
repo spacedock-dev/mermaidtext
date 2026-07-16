@@ -7,9 +7,9 @@ xAI's terminal Mermaid renderer from the
 pinned to commit `b189869b7755d2b482969acf6c92da3ecfeffd36`,
 file `crates/codegen/xai-grok-markdown/src/mermaid.rs`.
 
-The module is pure Go: no cgo, no Node, no browser, no Mermaid.js, no external
-process, no network access. Its only direct dependency is
-`github.com/mattn/go-runewidth` for Unicode display width.
+The module is pure Go with no dependencies: no cgo, no Node, no browser, no
+Mermaid.js, no external process, no network access. Unicode display widths
+come from vendored tables matching the unicode-width crate upstream uses.
 
 ```console
 $ printf 'flowchart LR\n  A[Draft] --> B{Approve?}\n  B -->|yes| C[Ship]\n' \
@@ -220,10 +220,12 @@ $ printf 'sequenceDiagram\n  participant A as Alice\n  participant B as Bob\n  A
 
 - `Options.MaxWidth` (and the CLI's `-width`) is a terminal display-column
   limit, not a byte or rune count. A value `<= 0` means unbounded.
-- Widths are computed with `go-runewidth` under a pinned configuration
-  (East Asian ambiguous characters are narrow; the `RUNEWIDTH_EASTASIAN`
-  environment variable has no effect on output). Wide CJK glyphs count as 2
-  columns, combining marks as 0.
+- Widths match the Rust unicode-width crate at 0.2.0 (the version upstream
+  pins) exactly, for chars and for strings: wide CJK glyphs count as 2
+  columns, combining marks as 0, East Asian ambiguous characters as 1
+  (narrow), and string measurement clusters `"\r\n"`, emoji ZWJ/VS16/keycap
+  sequences, and script ligatures such as Arabic lam-alef the way that crate
+  does. Environment variables never affect output.
 - If a diagram lays out wider than `MaxWidth`, it falls back to the framed
   source with the too-wide hint rather than being clipped or rescaled.
 - Fallback-frame minimum width: fallback body lines are hard-chunked to
